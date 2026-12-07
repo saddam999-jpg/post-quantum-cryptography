@@ -1,0 +1,662 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Post-Quantum Cryptography Explained</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Inter+Tight:wght@300;600&family=Inter:wght@400;600&display=swap" rel="stylesheet">
+<style>
+/* VOICE everyday learning, calm and clear
+   IDEA a lock-maker's night workshop: each lock is a maths puzzle, shown working
+   PICTURE live animations: number cracking, curve hops, Shor's repeating pattern, lattice grid
+   COLOUR plum-black ground, white ink, rose accent (the lock / the secret), dusk support
+   TYPE Inter Tight 300 large + Inter
+   LAYOUT stacked bands: text beside its animation on wide screens, text then animation on phones */
+:root{color-scheme:dark;--bg:#1a0f1f;--bg2:#24152b;--ink:#fff;--soft:#d9cfe0;--rose:#ff8fa3;--dusk:#8f7aa8;--line:#3d2b47}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.6 Inter,system-ui,sans-serif;overflow-x:clip}
+h1,h2{font-family:"Inter Tight",Inter,sans-serif;font-weight:300;letter-spacing:-.02em;line-height:1.05;text-wrap:balance;margin:0 0 .4em}
+h1{font-size:clamp(34px,6vw,56px)}h2{font-size:clamp(28px,4.2vw,40px)}
+p{margin:0 0 1em;max-width:62ch;color:var(--soft)}b,strong{color:var(--ink);font-weight:600}
+.band{padding-block:clamp(32px,5vw,72px);padding-inline:max(5vw,16px)}
+.wrap{max-width:1180px;margin:0 auto}
+.alt{background:var(--bg2)}
+.two{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.1fr);gap:clamp(24px,4vw,56px);align-items:center}
+@media(max-width:760px){.two{grid-template-columns:minmax(0,1fr)}}
+.fig{position:relative;min-height:320px;border:1px solid var(--line);border-radius:14px;background:#140b18}
+.fig>svg{position:absolute;inset:0;width:100%;height:100%}
+.cap{font-size:14px;color:var(--dusk);margin-top:10px}
+.rose{color:var(--rose)}
+svg text{font:14px Inter,sans-serif;fill:var(--soft);paint-order:stroke;stroke:#140b18;stroke-width:4px}
+a{color:var(--rose)}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+
+<style>
+.hero .crack{padding:22px;display:grid;gap:18px;align-content:center;min-height:340px}
+.row{display:flex;flex-wrap:wrap;align-items:baseline;gap:10px;font-family:"Inter Tight",sans-serif}
+.big{font-size:clamp(30px,6vw,52px);font-weight:300;white-space:nowrap}
+.tag{font-size:14px;color:var(--dusk);width:100%}
+.try{font-size:clamp(22px,4vw,30px);font-variant-numeric:tabular-nums;white-space:nowrap}
+.ok{color:var(--rose)}
+.steps{display:flex;gap:4px;flex-wrap:wrap}
+.steps i{width:10px;height:10px;border-radius:2px;background:var(--line)}
+.steps i.on{background:var(--dusk)}.steps i.hit{background:var(--rose)}
+</style>
+<section class="band hero">
+ <div class="wrap two">
+  <div>
+   <h1>How the internet keeps secrets, and why the locks are being changed</h1>
+   <p>Every online payment, message and Bitcoin transfer is protected by a maths puzzle that is <b>easy one way and very hard to reverse</b>. Multiplying two numbers is quick. Working backwards to find them is slow.</p>
+   <p>Post-quantum cryptography means new puzzles that should stay hard even for future quantum computers.</p>
+  </div>
+  <div class="fig crack" aria-label="Animation: multiplying is fast, factoring is slow">
+   <div class="row"><span class="tag">Forward: multiply (instant)</span><span class="big">61 × 53 = <span class="rose">3,233</span></span></div>
+   <div class="row"><span class="tag">Backward: which two numbers make 3,233? Try them one by one…</span><span class="try" id="tryTxt">3,233 ÷ 2 …</span></div>
+   <div class="steps" id="steps"></div>
+   <div class="cap">Real keys use numbers over 600 digits long, so trying them one by one is hopeless for any normal computer.</div>
+  </div>
+ </div>
+</section>
+
+<style>
+.locks{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:16px;margin-top:24px}
+@media(max-width:860px){.locks{grid-template-columns:minmax(0,1fr)}}
+.lock{border:1px solid var(--line);border-radius:14px;padding:18px;background:var(--bg)}
+.lock h3{font:600 19px/1.25 "Inter Tight",sans-serif;margin:0 0 6px}
+.lock .who{font-size:14px;color:var(--rose);margin-bottom:8px}
+.lock p{font-size:15px;margin:0 0 .6em}
+</style>
+<section class="band alt">
+ <div class="wrap">
+  <h2>Today's locks: three one-way puzzles</h2>
+  <p>In the 1970s, researchers found a way for two strangers to share a secret over an open line. The trick is a <b>public key</b> (like an open padlock anyone can snap shut) and a <b>private key</b> (the only key that opens it). Each system rests on one hard maths problem.</p>
+  <div class="locks">
+   <div class="lock"><h3>Diffie–Hellman key exchange</h3><div class="who">Whitfield Diffie and Martin Hellman, Stanford, 1976</div>
+    <p><b>Puzzle:</b> the "discrete logarithm". Raising a number to a power (and wrapping around a clock) is easy. Finding which power was used is hard.</p>
+    <p><b>Why:</b> to let two parties agree a shared secret without ever sending it.</p></div>
+   <div class="lock"><h3>RSA</h3><div class="who">Ron Rivest, Adi Shamir and Leonard Adleman, MIT, 1977</div>
+    <p><b>Puzzle:</b> factoring. Multiply two huge primes, and it's very hard to recover them from the result.</p>
+    <p><b>Why:</b> to make public-key encryption and digital signatures practical. (Clifford Cocks at the UK's GCHQ found the same idea in 1973, but it was kept secret until 1997.)</p></div>
+   <div class="lock"><h3>Elliptic-curve cryptography</h3><div class="who">Neal Koblitz and Victor Miller, independently, 1985</div>
+    <p><b>Puzzle:</b> hopping along a curve. Jumping n times is easy, but seeing where you landed doesn't reveal n.</p>
+    <p><b>Why:</b> the same security with much smaller keys, so it's fast on phones. <b>Bitcoin uses this</b> (curve secp256k1) to sign transactions.</p></div>
+  </div>
+ </div>
+</section>
+
+<section class="band">
+ <div class="wrap two">
+  <div>
+   <h2>The elliptic-curve hop, shown working</h2>
+   <p>Start at a public point on the curve <b>y² = x³ + 7</b> (Bitcoin's curve). Your private key is a secret number n. "Hopping" n times lands on your public key.</p>
+   <p>Anyone can see where you landed, but no known normal computer can work out how many hops you took when n is a 77-digit number.</p>
+   <p class="cap">On real systems the curve wraps around a huge prime "clock", so the points look scattered. This drawing shows the smooth version.</p>
+  </div>
+  <div><div class="fig"><svg id="ecc" role="img" aria-label="A point hopping along an elliptic curve"></svg></div>
+   <div class="cap">Hops so far: <span class="rose" id="hops">1</span>. Only the hopper knows this count.</div></div>
+ </div>
+</section>
+
+<style>
+.bars{display:grid;grid-template-columns:repeat(12,minmax(0,1fr));gap:6px;align-items:end;height:200px;padding:20px 16px 0}
+.bars div{background:var(--line);border-radius:4px 4px 0 0;position:relative;transition:background .3s}
+.bars div.on{background:var(--dusk)}.bars div.p{background:var(--rose)}
+.bars span{position:absolute;top:-22px;left:0;right:0;text-align:center;font-size:13px;color:var(--soft)}
+.axis{display:grid;grid-template-columns:repeat(12,minmax(0,1fr));gap:6px;padding:4px 16px 16px;font-size:13px;color:var(--dusk);text-align:center}
+.shor{padding-bottom:6px}
+.res{padding:0 16px 16px;font-size:15px;min-height:3.2em}
+</style>
+<section class="band alt">
+ <div class="wrap two">
+  <div>
+   <h2>The threat: Shor's algorithm (1994)</h2>
+   <p><b>Peter Shor</b>, then at Bell Labs, showed that a large quantum computer could break <b>all three</b> locks above.</p>
+   <p>It doesn't simply "try every key at once". It finds a <b>hidden repeating pattern</b> (the period), and that pattern gives away the factors. A quantum computer is very good at spotting such rhythms.</p>
+   <p>Today's quantum machines are far too small and error-prone to do this. But attackers can <b>"harvest now, decrypt later"</b>: steal encrypted data today and open it once the machines exist. That's why governments want new locks early.</p>
+  </div>
+  <div><div class="fig shor">
+   <div class="bars" id="bars"></div>
+   <div class="axis" id="axis"></div>
+   <div class="res" id="res">Toy example: to factor 15, look at 7, 7², 7³… each wrapped around a 15-hour clock.</div>
+  </div><div class="cap">The values 1, 7, 4, 13 repeat every 4 steps. From that period, 15 = 3 × 5 falls out. A quantum computer can find periods like this for numbers with hundreds of digits.</div></div>
+ </div>
+</section>
+
+<section class="band">
+ <div class="wrap two">
+  <div>
+   <h2>The new locks: lattices</h2>
+   <p>A <b>lattice</b> is a regular grid of points. The puzzle: given a point that's been nudged off the grid by random "noise", find the nearest grid point.</p>
+   <p>In two dimensions (the picture) you can just see it. Real systems use grids with <b>hundreds of dimensions</b> (512 to 1,024 in ML-KEM) and a deliberately skewed set of directions. No fast method is known for normal or quantum computers.</p>
+   <p><b>Who came up with it:</b> Miklós Ajtai (IBM, 1996) showed lattice problems could underpin cryptography. Oded Regev (2005) introduced "Learning With Errors", the noise-based puzzle most new standards build on.</p>
+   <p><b>Why:</b> it's hard for quantum computers, it's fast, and the keys are a manageable size.</p>
+  </div>
+  <div><div class="fig"><svg id="lat" role="img" aria-label="A noisy point moving across a lattice grid, with its nearest grid point highlighted"></svg></div>
+  <div class="cap"><span class="rose">Pink</span>: the noisy point you're given. Line: the grid point it was hiding. Easy here, but hopeless in 1,000 dimensions.</div></div>
+ </div>
+</section>
+
+<style>
+.std{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:16px;margin-top:20px}
+@media(max-width:860px){.std{grid-template-columns:minmax(0,1fr)}}
+.std div{border-top:3px solid var(--rose);padding-top:12px}
+.std h3{font:600 20px/1.2 "Inter Tight",sans-serif;margin:0 0 4px}
+.std .n{font-size:14px;color:var(--dusk);margin-bottom:6px}
+.std p{font-size:15px}
+</style>
+<section class="band alt">
+ <div class="wrap">
+  <h2>The official replacements (NIST, 2024)</h2>
+  <p>In 2016, the US standards body <b>NIST</b> launched an open worldwide competition. After eight years of public attack-testing, it published the first three standards in <b>August 2024</b>.</p>
+  <div class="std">
+   <div><h3>ML-KEM</h3><div class="n">FIPS 203 · based on CRYSTALS-Kyber · lattice</div><p>For <b>encryption and key exchange</b>. It replaces Diffie–Hellman and RSA for setting up secure connections.</p></div>
+   <div><h3>ML-DSA</h3><div class="n">FIPS 204 · based on CRYSTALS-Dilithium · lattice</div><p>For <b>digital signatures</b>, proving who sent something. It's the main replacement for RSA and elliptic-curve signatures.</p></div>
+   <div><h3>SLH-DSA</h3><div class="n">FIPS 205 · based on SPHINCS+ · hash-based</div><p>A <b>backup signature</b> built on hash functions instead of lattices, in case lattices turn out to be weaker than hoped.</p></div>
+  </div>
+ </div>
+</section>
+
+<style>
+.tl{list-style:none;margin:20px 0 0;padding:0;border-left:2px solid var(--line)}
+.tl li{position:relative;padding:0 0 18px 22px;display:grid;grid-template-columns:5.5em minmax(0,1fr);gap:12px}
+.tl li::before{content:"";position:absolute;left:-7px;top:6px;width:12px;height:12px;border-radius:50%;background:var(--dusk)}
+.tl li.hot::before{background:var(--rose)}
+.tl b{white-space:nowrap}.tl span{color:var(--soft)}
+@media(max-width:480px){.tl li{grid-template-columns:minmax(0,1fr);gap:0}}
+</style>
+<style>
+.lanes{display:grid;gap:18px;padding:20px}
+.lh{display:flex;justify-content:space-between;gap:4px 12px;flex-wrap:wrap;margin-bottom:6px}
+.lh b{font:600 16px/1.3 "Inter Tight",sans-serif}.lh span{font-size:14px;color:var(--dusk)}
+.track{height:14px;border-radius:7px;background:var(--line);overflow:hidden}
+.track i{display:block;height:100%;border-radius:7px}
+.l1 i{background:var(--dusk);animation:crawl 7s linear infinite}
+.l2 i{width:30%;background:repeating-linear-gradient(45deg,var(--dusk) 0 8px,transparent 8px 16px);background-size:23px 23px;animation:wait 1.2s linear infinite}
+.l3 i{background:var(--rose);animation:jump 7s ease-in-out infinite}
+@keyframes crawl{from{width:0}to{width:2%}}
+@keyframes wait{to{background-position:23px 0}}
+@keyframes jump{0%,35%{width:3%}50%,100%{width:78%}}
+.vs{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px;margin-top:28px}
+@media(max-width:700px){.vs{grid-template-columns:minmax(0,1fr)}}
+.vs div{border:1px solid var(--line);border-radius:14px;padding:18px;background:var(--bg)}
+.vs div.now{border-color:var(--rose)}
+.vs h3{font:600 19px/1.25 "Inter Tight",sans-serif;margin:0 0 8px}
+.vs ul{margin:0;padding-left:1.1em;color:var(--soft);font-size:15px}.vs li{margin-bottom:6px}
+</style>
+<section class="band">
+ <div class="wrap">
+  <div class="two">
+   <div>
+    <h2>The game has changed: from waiting for machines to finding shortcuts</h2>
+    <p>For 30 years, the plan was simple: today's locks are safe until someone builds a big enough quantum computer. You could <b>watch that threat coming</b>, because building those machines is slow and public.</p>
+    <p>December 2026 added a new kind of threat. <b>AI models found weaknesses in the maths itself.</b> They didn't need a new machine. They found a cleverer way to solve the puzzle, which makes it easier for any computer.</p>
+   </div>
+   <div><div class="fig lanes" aria-label="Animation comparing three ways to attack a lock">
+    <div class="lane l1"><div class="lh"><b>Brute force</b><span>trying keys one by one: hopeless</span></div><div class="track"><i></i></div></div>
+    <div class="lane l2"><div class="lh"><b>Quantum computer + Shor</b><span>would work, but the machine isn't built yet</span></div><div class="track"><i></i></div></div>
+    <div class="lane l3"><div class="lh"><b class="rose">AI finds a maths shortcut</b><span>the puzzle itself gets easier, suddenly</span></div><div class="track"><i></i></div></div>
+   </div><div class="cap">An illustration, not a measurement. The bars show the type of progress, not real speeds.</div></div>
+  </div>
+  <div class="vs">
+   <div><h3>Before</h3><ul>
+    <li>The threat was future hardware, and progress was visible years ahead.</li>
+    <li>The maths was treated as solid. Hackers went after people, passwords and buggy software instead.</li>
+    <li>Upgrades could follow a calm, decades-long schedule.</li></ul></div>
+   <div class="now"><h3>Now</h3><ul>
+    <li>A breakthrough can arrive <b>without warning</b>, from software rather than hardware.</li>
+    <li>Findings may be <b>kept secret</b>. Anthropic and OpenAI withheld their methods. Reuters reported that the NSA is considering security clearances for AI researchers doing cryptography work.</li>
+    <li>The defence is <b>"crypto agility"</b>: being able to swap locks quickly. The labs moved their own migration up to the first half of 2027.</li>
+    <li>What hasn't changed: no one has shown that any encryption in use is broken, and both the labs and the government say there is no immediate threat.</li></ul></div>
+  </div>
+ </div>
+</section>
+
+<style>
+.mazefig{min-height:clamp(420px,52vw,560px)}
+.mazefig svg text{font-size:16px}
+.mazeleg{display:flex;flex-wrap:wrap;gap:8px 22px;margin-top:12px;font-size:15px;color:var(--soft)}
+.mazeleg i{display:inline-block;width:14px;height:14px;border-radius:50%;margin-right:8px;vertical-align:-2px}
+.mazeleg b{font-variant-numeric:tabular-nums}
+</style>
+<section class="band alt">
+ <div class="wrap">
+  <h2>What is a "maths shortcut"?</h2>
+  <div class="two" style="align-items:start">
+   <p>Every lock rests on one belief: <b>there is no faster route</b> from the public key to the private key than the slow, known one. A shortcut is a new piece of maths that proves this belief wrong. It's a cleverer method, not a faster computer.</p>
+   <p>Think of a maze. Everyone assumed you must walk every corridor. Then someone notices the walls have a pattern, and walks straight through. For a real Bitcoin key, the maze has about 10<sup>77</sup> possible keys, a number 78 digits long.</p>
+  </div>
+  <div class="fig mazefig" style="margin-top:8px"><svg id="maze" role="img" aria-label="Animation: one dot walks a long winding maze path while another takes a straight shortcut and arrives first"></svg></div>
+  <div class="mazeleg"><span><i style="background:#8f7aa8"></i>Known slow route: <b id="mzA">0</b>% of the way</span><span><i style="background:#ff8fa3"></i>Shortcut: <b id="mzB">0</b>% of the way</span><span>The lock was never as strong as everyone thought.</span></div>
+  <div class="locks">
+   <div class="lock"><h3>RSA-129: "40 quadrillion years"</h3><div class="who">1977 challenge, cracked in 1994</div>
+    <p><b>What happened:</b> in 1977, the RSA inventors set a public challenge and estimated it would take 40 quadrillion years to crack. In 1994, about 600 volunteers cracked it in months, using a better factoring method called the quadratic sieve.</p>
+    <p><b>Lesson:</b> new maths, not just faster computers, did most of the work. That's why RSA keys grew to 617 digits (RSA-2048).</p></div>
+   <div class="lock"><h3>SIKE: a post-quantum candidate</h3><div class="who">Wouter Castryck and Thomas Decru, KU Leuven, 2022</div>
+    <p><b>What happened:</b> SIKE was still in NIST's competition. The two researchers broke it in about an hour on one ordinary laptop core, using a theorem from 1997 that nobody had connected to it.</p>
+    <p><b>Lesson:</b> even "quantum-safe" locks can fall to a shortcut. That's why NIST keeps backup standards built on different maths.</p></div>
+   <div class="lock" style="border-color:var(--rose)"><h3>AI shortcuts (2026)</h3><div class="who">Anthropic and OpenAI, found independently</div>
+    <p><b>What's new:</b> AI models can explore and test far more maths ideas, far faster, than human researchers. Both labs say their unreleased models found weaknesses in "some cryptography in use".</p>
+    <p><b>What we don't know:</b> which algorithms are affected, how big the shortcut is, or how it was found. Those details are withheld.</p></div>
+  </div>
+ </div>
+</section>
+
+<style>
+.hk{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:14px;margin-top:20px}
+@media(max-width:860px){.hk{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(max-width:520px){.hk{grid-template-columns:minmax(0,1fr)}}
+.hk div{border:1px solid var(--line);border-radius:14px;padding:14px 16px;background:var(--bg2)}
+.hk h3{font:600 17px/1.3 "Inter Tight",sans-serif;margin:0 0 4px}
+.hk p{font-size:15px;margin:0}
+.routes{display:grid;gap:22px;margin-top:26px}
+.route h3{font:600 17px/1.3 "Inter Tight",sans-serif;margin:0 0 10px}
+.rt{position:relative;display:flex;justify-content:space-between;gap:6px;padding:0 2px}
+.rt::before{content:"";position:absolute;left:12%;right:12%;top:50%;border-top:2px dashed var(--line)}
+.nd{position:relative;z-index:1;background:#140b18;border:1px solid var(--line);border-radius:10px;padding:8px 10px;font-size:14px;text-align:center;min-width:0;flex:1 1 0}
+.nd.weak{border-color:#f2b33d;color:#f2b33d}.nd.pub{border-color:var(--rose);color:var(--rose)}
+.tok{position:absolute;z-index:2;top:50%;width:16px;height:16px;margin:-8px 0 0 -8px;border-radius:50%;background:var(--ink);box-shadow:0 0 0 4px #1a0f1f}
+.r1 .tok{animation:go1 6s ease-in-out infinite}.r2 .tok{background:var(--rose);animation:go2 6s ease-in-out infinite}
+@keyframes go1{0%{left:12%}15%{left:12%}45%{left:38%}70%{left:38%}85%{left:62%}100%{left:88%}}
+@keyframes go2{0%{left:12%}15%{left:12%}35%{left:38%}50%{left:62%}65%{left:88%}100%{left:88%}}
+.route .cap{margin-top:8px}
+.cmp{width:100%;border-collapse:collapse;margin-top:26px;font-size:15px}
+.cmp th,.cmp td{text-align:left;vertical-align:top;padding:10px 12px;border-bottom:1px solid var(--line)}
+.cmp th{font:600 15px/1.3 "Inter Tight",sans-serif;color:var(--ink)}
+.cmp td{color:var(--soft)}.cmp td:first-child{color:var(--ink);font-weight:600}
+.cmp td.s{color:var(--rose)}
+@media(max-width:600px){.cmp thead{display:none}.cmp tr{display:grid;padding-block:8px;border-bottom:1px solid var(--line)}.cmp td{border:0;padding:3px 0}.cmp td:not(:first-child)::before{content:attr(data-l)": ";color:var(--dusk)}}
+.ladder{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:0;margin-top:14px;border-radius:14px;overflow:hidden;border:1px solid var(--line)}
+@media(max-width:700px){.ladder{grid-template-columns:minmax(0,1fr)}}
+.ladder div{padding:16px;background:#140b18;transition:background .5s;border-right:1px solid var(--line)}
+.ladder div.on{background:color-mix(in srgb,var(--rose) 16%,#140b18)}
+.ladder h3{font:600 17px/1.3 "Inter Tight",sans-serif;margin:0 0 2px}
+.ladder .who{font-size:14px;color:var(--rose);margin-bottom:6px}
+.ladder p{font-size:15px;margin:0}
+.meter{height:10px;border-radius:5px;margin-top:22px;background:linear-gradient(90deg,#8f7aa8,#f2b33d,#ff8fa3);position:relative}
+.meter i{position:absolute;top:-6px;width:22px;height:22px;margin-left:-11px;border-radius:50%;background:var(--ink);border:3px solid #1a0f1f;transition:left .8s ease-in-out;left:16%}
+.meterlab{display:flex;justify-content:space-between;font-size:13px;color:var(--dusk);margin-top:6px}
+</style>
+<section class="band">
+ <div class="wrap">
+  <h2>How hackers get in today, and what a shortcut would change</h2>
+  <div class="two" style="align-items:start">
+   <p>Today, hackers almost <b>never break the maths</b>. They go around it. They trick a person, steal a password, or use a software bug to get hold of the key itself.</p>
+   <p>An AI maths shortcut would flip this. The attacker wouldn't need anyone to make a mistake. They could <b>work out the key from public information</b>.</p>
+  </div>
+  <div class="hk">
+   <div><h3>Phishing and scams</h3><p>Fake emails, sites or calls trick you into typing a password or wallet seed phrase. AI already makes these messages more convincing, in any language.</p></div>
+   <div><h3>Stolen and reused passwords</h3><p>Passwords leaked from one site are tried automatically on others.</p></div>
+   <div><h3>Software bugs</h3><p>Flaws in apps or servers are exploited before they're patched.</p></div>
+   <div><h3>Malware</h3><p>Programs that record keystrokes, swap a copied wallet address for the thief's, or lock files for ransom.</p></div>
+   <div><h3>SIM swap</h3><p>A criminal takes over your phone number to receive your SMS login codes.</p></div>
+   <div><h3>Inside the supply chain</h3><p>Tampering with software that a company trusts. In 2025, about $1.5B was stolen from the Bybit exchange after the wallet tool its staff used to approve transfers was compromised. The FBI blamed North Korea.</p></div>
+  </div>
+  <p class="cap" style="margin-top:12px">In every case above, the encryption itself held. The weak point was a person, a password or a program.</p>
+
+  <div class="routes">
+   <div class="route r1"><h3>Today: the attacker needs a mistake</h3>
+    <div class="rt"><div class="nd">Hacker</div><div class="nd weak">Person or bug</div><div class="nd">Private key</div><div class="nd">Coins</div><span class="tok"></span></div>
+    <div class="cap">The attacker has to wait at the weak link, one victim at a time.</div></div>
+   <div class="route r2"><h3 class="rose">With a big shortcut: no mistake needed</h3>
+    <div class="rt"><div class="nd">Hacker</div><div class="nd pub">Public data</div><div class="nd">Private key</div><div class="nd">Coins</div><span class="tok"></span></div>
+    <div class="cap">Public keys on the blockchain, or encrypted traffic recorded years ago, become the way in.</div></div>
+  </div>
+
+  <div class="scroll"><table class="cmp">
+   <thead><tr><th></th><th>Today's hacking</th><th>With an AI maths shortcut</th></tr></thead>
+   <tbody>
+    <tr><td>What the attacker needs</td><td data-l="Today">A mistake, a bug or a careless moment</td><td class="s" data-l="Shortcut">Only public information</td></tr>
+    <tr><td>Who gets hit</td><td data-l="Today">Victims one by one, or one company</td><td class="s" data-l="Shortcut">Everyone using that lock, potentially all at once, by script</td></tr>
+    <tr><td>Can good habits protect you?</td><td data-l="Today">Mostly yes: 2FA, updates, hardware wallets, caution</td><td class="s" data-l="Shortcut">No. Only moving to a new lock helps</td></tr>
+    <tr><td>Would you notice?</td><td data-l="Today">Often: odd logins, alerts</td><td class="s" data-l="Shortcut">Nothing to notice until the money moves</td></tr>
+    <tr><td>Is old data at risk?</td><td data-l="Today">Usually no</td><td class="s" data-l="Shortcut">Yes: recorded messages could be opened later ("harvest now, decrypt later")</td></tr>
+   </tbody></table></div>
+
+  <h3 style="font:600 22px/1.25 'Inter Tight',sans-serif;margin:34px 0 4px">How easy would it be? It depends on the size of the shortcut</h3>
+  <p>A shortcut isn't simply on or off. It cuts the cost of an attack by some amount. That amount decides who could use it.</p>
+  <div class="meter"><i id="needle"></i></div>
+  <div class="meterlab"><span>Still impossible in practice</span><span>Anyone with a laptop</span></div>
+  <div class="ladder" id="ladder">
+   <div><h3>Small shortcut</h3><div class="who">Usable by: no one yet</div><p>Breaking a key goes from "impossible" to "astronomically expensive". It's a warning sign to upgrade, but nothing gets stolen.</p></div>
+   <div><h3>Big shortcut</h3><div class="who">Usable by: governments, huge budgets</div><p>A state with massive computing power could break <b>chosen</b> keys, such as one famous wallet or one embassy's traffic. It's rare, targeted and secret.</p></div>
+   <div><h3>Full break</h3><div class="who">Usable by: any criminal</div><p>It runs on a laptop or rented cloud servers. A script could empty every exposed wallet in bulk. This is the scenario that would crash confidence.</p></div>
+  </div>
+  <p class="cap" style="margin-top:12px">These levels are an illustration. No one has said where the 2026 findings sit. The labs' and the government's "no immediate threat" wording suggests it isn't a full break today, but that's a reading, not a confirmed fact.</p>
+  <p style="margin-top:16px"><b>What holders can sensibly do now:</b> don't reuse Bitcoin addresses, because spending reveals the public key. Keep coins in a hardware wallet. Watch for the official upgrade (BIP-360 or similar) and move coins when it goes live. The ordinary hacks above remain far more likely, so basic security still matters most.</p>
+ </div>
+</section>
+
+<section class="band alt">
+ <div class="wrap two" style="align-items:start">
+  <div>
+   <h2>What happened this month</h2>
+   <p>The US government's warning on 2 December started a <b>Bitcoin sell-off</b>. It fell about 30% in four days, down to its lowest level since January 2024, before bouncing back on 6 December.</p>
+   <p class="cap">Prices are CoinGlass daily data, plus the 6 Dec high as reported by Bloomberg (via Bitcoin Magazine). Different exchanges and times give slightly different numbers.</p>
+  </div>
+  <ul class="tl">
+   <li><b>30 Nov</b><span>Anthropic publishes research on a method touching lattice-based standards. Reports describe its practical impact as small.</span></li>
+   <li class="hot"><b>2 Dec</b><span>NSA tells US national-security system owners to move to PQC "immediately". A joint statement from ONCD, NSA and CISA says the findings are not an immediate, widespread threat.</span></li>
+   <li class="hot"><b>3–4 Dec</b><span>Bitcoin falls below $50,000. Forced selling by borrowed-money traders speeds up the drop.</span></li>
+   <li class="hot"><b>5 Dec</b><span>Low around $40,900. Anthropic and OpenAI publish a joint statement: the weaknesses aren't an immediate threat to the public, and NIST's PQC standards are unaffected.</span></li>
+   <li><b>6 Dec</b><span>Bitcoin rebounds as high as about $47,200.</span></li>
+   <li><b>9 Dec</b><span>US Fed rate decision, the next big market event.</span></li>
+  </ul>
+ </div>
+</section>
+
+<style>
+.vault{position:relative;height:260px;border:1px solid var(--line);border-radius:14px;background:#140b18;overflow:hidden}
+.zone{position:absolute;top:0;bottom:0;width:44%;padding:12px;font-size:14px;color:var(--soft)}
+.zone.a{left:0;border-right:1px dashed var(--line)}.zone.b{right:0;text-align:right;background:color-mix(in srgb,var(--rose) 8%,transparent)}
+.zone b{display:block;color:var(--ink);font-weight:600}
+.coin{position:absolute;width:30px;height:30px;margin:-15px 0 0 -15px;border-radius:50%;background:#f2b33d;box-shadow:inset 0 -3px 0 #c2861d,inset 0 2px 0 #ffd77a;transition:left 1s ease-in-out,top 1s ease-in-out,background .4s,box-shadow .4s}
+.coin.lost{background:#8f7aa8;box-shadow:inset 0 -3px 0 #6d5a85}
+.coin.frozen{background:transparent;box-shadow:none;outline:3px dashed #d9cfe0;outline-offset:-3px}
+.key{display:flex;flex-wrap:wrap;gap:6px 18px;font-size:14px;color:var(--soft);margin-top:10px}
+.key i{display:inline-block;width:12px;height:12px;border-radius:50%;margin-right:6px;vertical-align:-1px}
+.opts{display:grid;gap:12px;margin-top:8px}
+.opts div{border-left:3px solid var(--dusk);padding-left:12px}
+.opts div.r{border-color:var(--rose)}
+.opts h3{font:600 17px/1.3 "Inter Tight",sans-serif;margin:0 0 2px}
+.opts p{font-size:15px;margin:0}
+</style>
+<section class="band">
+ <div class="wrap two" style="align-items:start">
+  <div>
+   <h2>Bitcoin's problem: moving every coin to a new lock</h2>
+   <p>To spend bitcoin, you reveal your <b>public key</b>. If someone could ever reverse the elliptic-curve puzzle, they could work out the private key from it and take the coins. Glassnode estimates that about <b>30% of all bitcoin</b> already sits at addresses with a visible public key. That includes the earliest coins, about 1.1 million BTC of which are thought to belong to Satoshi Nakamoto.</p>
+   <p>The fix is to give owners a new, quantum-safe kind of address. But <b>a coin is only safe once its owner moves it</b>, and coins whose keys are lost can never be moved.</p>
+   <div class="opts">
+    <div><h3>BIP-360: a new safe address type</h3><p>Coins that are moved there are protected. Coins left behind stay exposed.</p></div>
+    <div class="r"><h3>BIP-361: switch off the old signatures over time</h3><p>After a deadline, coins that haven't moved could no longer be spent. In effect, they're <b>frozen</b>. That would include lost coins and possibly Satoshi's.</p></div>
+    <div><h3>The debate</h3><p>Michael Saylor (Strategy) wants lost coins frozen permanently, so a thief can't revive them. Mike Schmidt of Brink, which funds Bitcoin Core developers, says current work on hash-based signatures includes <b>no plan to freeze</b> unmoved coins. Others, including Tether's CEO, oppose freezing.</p></div>
+   </div>
+   <p style="margin-top:14px"><b>Why it's slow:</b> Bitcoin has no boss. A change needs broad agreement from developers, miners, exchanges and users. The last big upgrade, Taproot, went live in November 2021 after years of discussion.</p>
+  </div>
+  <div style="position:sticky;top:16px">
+   <div class="vault" id="vault" aria-label="Animation: coins moving from old addresses to new quantum-safe addresses, lost coins left behind">
+    <div class="zone a"><b>Old addresses</b>elliptic-curve lock</div>
+    <div class="zone b"><b>New addresses</b>quantum-safe lock</div>
+   </div>
+   <div class="key"><span><i style="background:#f2b33d"></i>Owner has keys, so it can move</span><span><i style="background:#8f7aa8"></i>Keys lost, so it can't move</span><span><i style="outline:2px dashed #d9cfe0;outline-offset:-2px"></i>Frozen if a BIP-361-style deadline passes</span></div>
+   <p class="cap">Nothing has been decided. These are proposals under debate (reporting from 4–6 Dec 2026).</p>
+  </div>
+ </div>
+</section>
+
+<style>
+.name{display:flex;flex-wrap:wrap;gap:8px;margin:6px 0 18px}
+.name div{border:1px solid var(--line);border-radius:10px;padding:8px 12px;background:#140b18;flex:1 1 9em}
+.name b{display:block;font:300 30px/1.1 "Inter Tight",sans-serif;color:var(--rose)}
+.name span{font-size:14px;color:var(--soft)}
+.chain{list-style:none;margin:0;padding:0;display:grid;gap:10px}
+.chain li{border:1px solid var(--line);border-radius:12px;padding:12px 14px 12px 52px;position:relative;background:#140b18;transition:border-color .4s,background .4s}
+.chain li::before{content:attr(data-n);position:absolute;left:12px;top:12px;width:28px;height:28px;border-radius:50%;background:var(--line);color:var(--ink);font:600 14px/28px Inter,sans-serif;text-align:center;transition:background .4s}
+.chain li.on{border-color:var(--rose);background:color-mix(in srgb,var(--rose) 10%,#140b18)}
+.chain li.on::before{background:var(--rose);color:#1a0f1f}
+.chain b{display:block}.chain span{font-size:15px;color:var(--soft)}
+.scen{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:14px;margin-top:26px}
+@media(max-width:820px){.scen{grid-template-columns:minmax(0,1fr)}}
+.scen div{border-radius:14px;padding:16px;border:1px solid var(--line)}
+.scen h3{font:600 17px/1.3 "Inter Tight",sans-serif;margin:0 0 6px}
+.scen p{font-size:15px;margin:0}
+.scen .s1{border-top:4px solid #8f7aa8}.scen .s2{border-top:4px solid #f2b33d}.scen .s3{border-top:4px solid var(--rose)}
+.pros{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px;margin-top:18px}
+@media(max-width:700px){.pros{grid-template-columns:minmax(0,1fr)}}
+.pros div{background:#140b18;border-radius:14px;padding:16px}
+.pros h3{font:600 17px/1.3 "Inter Tight",sans-serif;margin:0 0 6px}
+.pros ul{margin:0;padding-left:1.1em;color:var(--soft);font-size:15px}
+</style>
+<section class="band alt">
+ <div class="wrap">
+  <h2>The big unknown: is Bitcoin's curve, secp256k1, affected?</h2>
+  <p>Nobody outside a small group knows which locks the AI findings hit. Here's what Bitcoin's curve is, and what would happen step by step if it turned out to be on the list.</p>
+  <div class="two" style="align-items:start">
+   <div>
+    <p style="margin-bottom:4px"><b>Reading the name</b></p>
+    <div class="name">
+     <div><b>sec</b><span>"Standards for Efficient Cryptography", the industry group that listed it</span></div>
+     <div><b>p</b><span>the maths wraps around a huge <b>prime</b> number</span></div>
+     <div><b>256</b><span>keys are 256-bit numbers (about 77 digits)</span></div>
+     <div><b>k</b><span>a "Koblitz" curve, with a special shape that makes it fast</span></div>
+     <div><b>1</b><span>the first curve of that type in the list</span></div>
+    </div>
+    <p>It's the same "hopping" curve drawn earlier on this page, y² = x³ + 7. Bitcoin uses it to <b>sign</b> transactions (ECDSA and Schnorr signatures), and Ethereum uses it too. Bitcoin <b>mining</b> uses a different tool, the SHA-256 hash, which isn't an elliptic curve.</p>
+   </div>
+   <div>
+    <p style="margin-bottom:8px"><b>If it were affected: the chain reaction</b></p>
+    <ol class="chain" id="chain">
+     <li data-n="1"><b>The shortcut works on secp256k1</b><span>A visible public key would no longer hide its private key well enough.</span></li>
+     <li data-n="2"><b>Exposed coins become targets</b><span>Estimates of coins behind visible public keys range from about 30% (Glassnode) to roughly 7.2M BTC. Satoshi's early coins are the biggest prize.</span></li>
+     <li data-n="3"><b>Even "safe" coins are at risk when they're spent</b><span>Sending bitcoin reveals your public key a few minutes before the payment is confirmed. A fast enough attack could jump in during that window.</span></li>
+     <li data-n="4"><b>A race to upgrade</b><span>Owners would rush to move coins to new addresses. That needs an agreed upgrade, which could take months or years (see BIP-360/361 above).</span></li>
+     <li data-n="5"><b>Confidence takes the hit</b><span>The fear is less "the code is broken" and more "can it be fixed before thieves act?". That's what moves the price.</span></li>
+    </ol>
+   </div>
+  </div>
+  <div class="scen">
+   <div class="s1"><h3>Not affected</h3><p>The findings hit other systems, such as RSA or other curves. Bitcoin still has to upgrade eventually because of quantum computers, but on its own timeline.</p></div>
+   <div class="s2"><h3>Weakened, not broken</h3><p>The shortcut makes attacks cheaper, but still far too expensive to use. It's a warning to speed up the upgrade, not an emergency.</p></div>
+   <div class="s3"><h3>Practically breakable</h3><p>The worst case. Exposed coins could be stolen before migration, and an emergency upgrade would be needed. Nothing public suggests this has happened.</p></div>
+  </div>
+  <div class="pros">
+   <div><h3>Reasons for calm</h3><ul>
+    <li>An industry group backed by BlackRock, Coinbase, Fidelity and Strategy says no practical attack on secp256k1 is publicly known, and has asked the NSA to explain the basis for its warning.</li>
+    <li>Adam Back (Blockstream) points out that the NSA's list of curves to replace dates from 2016, so it isn't new evidence.</li>
+    <li>Bitcoin is the world's largest bug bounty. Satoshi's coins haven't moved.</li></ul></div>
+   <div><h3>Reasons for worry</h3><ul>
+    <li>The NSA advisory flags all elliptic curves except the larger P-384 and P-521. That group includes secp256k1.</li>
+    <li>Google and Mozilla said they would drop P-256, another 256-bit curve, after the warning.</li>
+    <li>The labs haven't said which algorithms are affected, so secp256k1 can't yet be ruled in or out.</li></ul></div>
+  </div>
+  <p class="cap" style="margin-top:14px">The three scenarios are a way of thinking about it. No one has published how likely each one is. The facts come from 4–6 Dec 2026 reporting.</p>
+ </div>
+</section>
+
+<style>
+.reasons{counter-reset:r;display:grid;gap:14px;margin:0;padding:0;list-style:none}
+.reasons li{display:grid;grid-template-columns:34px minmax(0,1fr);gap:12px}
+.reasons li::before{counter-increment:r;content:counter(r);width:34px;height:34px;border-radius:50%;background:var(--rose);color:#1a0f1f;font:600 16px/34px "Inter Tight",sans-serif;text-align:center}
+.reasons b{display:block;color:var(--ink)}.reasons span{color:var(--soft);font-size:15px}
+.risk{margin-top:22px;border:1px solid var(--line);border-radius:14px;padding:16px 18px}
+.risk h3{font:600 17px/1.3 "Inter Tight",sans-serif;margin:0 0 6px}
+.risk ul{margin:0;padding-left:1.1em;color:var(--soft);font-size:15px}
+#pc .ln{fill:none;stroke:var(--rose);stroke-width:3;stroke-dasharray:1;animation:dr 2.4s ease-out both}
+@keyframes dr{from{stroke-dashoffset:1}to{stroke-dashoffset:0}}
+</style>
+<section class="band">
+ <div class="wrap">
+  <div class="two" style="align-items:start">
+   <div>
+    <h2>A big drop, but not zero. Why do people still hold?</h2>
+    <p>No one can predict the price. But these are the reasons market commentators and holders gave for the bounce, all from 4–6 December reporting.</p>
+    <ol class="reasons">
+     <li><div><b>Nothing is actually broken</b><span>The government, Anthropic and OpenAI all said there is no immediate threat. Bitcoin Magazine reported that the labs' 5 Dec statement briefly pushed the price back toward $45,000.</span></div></li>
+     <li><div><b>Bitcoin can change its lock</b><span>Developers are already working on a quantum-safe signature upgrade, and BIP-360/361 lay out paths. Supporters like Saylor and Anthony Scaramucci say the problem is real but fixable.</span></div></li>
+     <li><div><b>Everyone has the same problem</b><span>Banks, governments and websites must upgrade too, so the risk isn't unique to Bitcoin.</span></div></li>
+     <li><div><b>The forced sellers ran out</b><span>Borrowed-money "long" bets were wiped out on the way down. Then the bounce squeezed traders betting on a fall, with about $414M of liquidations according to The Crypto Times.</span></div></li>
+     <li><div><b>Loud backers spoke up</b><span>Elon Musk replied "True" to a post calling Bitcoin "extremely safe", and Tyler Winklevoss predicted a quick rebound once developers show an upgrade works.</span></div></li>
+    </ol>
+   </div>
+   <div><div class="fig" style="min-height:340px"><svg id="pc" role="img" aria-label="Bitcoin daily closing prices from 30 November to 5 December 2026, plus the 6 December rebound"></svg></div>
+    <div class="cap">Daily closes (CoinGlass), the 5 Dec intraday low, and the 6 Dec high (Bloomberg, via Bitcoin Magazine).</div>
+    <div class="risk"><h3>What could still go wrong</h3><ul>
+     <li>The labs haven't said which algorithms are affected. If Bitcoin's curve (secp256k1) turns out to be one of them, fear could return.</li>
+     <li>A bitter fight over freezing coins could split the community.</li>
+     <li>Some analysts say the chart is still bearish. The Fed decision on 9 Dec and US inflation data on 10 Dec could move all risky assets.</li></ul>
+     <p class="cap" style="margin:10px 0 0">This is a summary of public reporting, not a prediction or investment advice.</p></div>
+   </div>
+  </div>
+ </div>
+</section>
+
+<section class="band alt">
+ <div class="wrap">
+  <h2>Fifty years in one line</h2>
+  <ul class="tl">
+   <li><b>1976</b><span>Diffie–Hellman: public-key idea published</span></li>
+   <li><b>1977</b><span>RSA (factoring)</span></li>
+   <li><b>1985</b><span>Elliptic-curve cryptography (Koblitz, Miller)</span></li>
+   <li class="hot"><b>1994</b><span>Shor's algorithm: quantum threat identified</span></li>
+   <li><b>1996</b><span>Ajtai: lattice-based cryptography</span></li>
+   <li><b>2005</b><span>Regev: Learning With Errors</span></li>
+   <li><b>2009</b><span>Bitcoin launches, using elliptic curves</span></li>
+   <li><b>2016</b><span>NIST opens its post-quantum competition</span></li>
+   <li class="hot"><b>Aug 2024</b><span>NIST publishes ML-KEM, ML-DSA and SLH-DSA</span></li>
+   <li class="hot"><b>Dec 2026</b><span>NSA advisory triggered by AI discoveries. Bitcoin's upgrade debate (BIP-360/361) heats up.</span></li>
+  </ul>
+  <p class="cap" style="margin-top:18px">Sources: <a href="https://csrc.nist.gov/pubs/fips/203/final">NIST FIPS 203</a> · <a href="https://www.nsa.gov/Press-Room/Press-Releases-Statements/Press-Release-View/Article/4662430/nsa-advises-immediate-transition-to-post-quantum-cryptography-to-protect-nation/">NSA press release, 2 Dec 2026</a> · <a href="https://www.whitehouse.gov/wp-content/uploads/2026/12/Encryption-Statement.pdf">ONCD/NSA/CISA joint statement</a> · <a href="https://admiralmarkets.com/analytics/traders-blog/bitcoin-price-today-3-december-2026-encryption-warning">Admiral Markets, 3 Dec</a> · <a href="https://www.cnbc.com/2026/12/06/openai-anthropic-accelerating-efforts-to-prevent-cryptography-attacks.html">CNBC on the Anthropic–OpenAI statement</a> · <a href="https://bitcoinmagazine.com/news/anthropic-openai-encryption-no-threat">Bitcoin Magazine, 5 Dec</a> · <a href="https://www.benzinga.com/crypto/26/12/63901221/scaramucci-bitcoin-quantum-threat-cryptography-upgrade">Benzinga on BIP-360/361</a> · <a href="https://cryptoslate.com/michael-saylor-wants-bitcoin-to-permanently-freeze-lost-coins-in-quantum-security-upgrade/">CryptoSlate on Saylor</a> · <a href="https://www.cryptotimes.io/2026/12/06/brinks-mike-schmidt-says-bitcoin-quantum-work-wont-freeze-old-coins/">The Crypto Times on Mike Schmidt</a> · <a href="https://www.coinglass.com/currencies/BTC/historical-data/2026">CoinGlass prices</a> · <a href="https://www.unite.ai/nsa-considers-security-clearances-for-sensitive-ai-cryptography-work/">Unite.AI on the Reuters clearance report</a> · <a href="https://beincrypto.com/adam-back-nsa-advisory-bitcoin-quantum/">BeInCrypto on Adam Back</a> · <a href="https://finance.biggo.com/news/cddded69-595a-4503-ae24-07578518e288">BigGo on the Bitcoin Security Consortium</a> · <a href="https://www.abc.net.au/news/2026-12-05/cybersecurity-risk-scares-bitcoin-cryptocurrencies-down/107465566">ABC News on Google and Mozilla</a> · <a href="https://cryptouniversity.network/news/nsa-ai-cryptography-warning-what-it-means-for-bitcoin">Crypto University on exposed coins</a>. RSA-129 and SIKE history is standard background; check it before citing. Historical names and dates are standard background; check them against primary sources before citing at work.</p>
+ </div>
+</section>
+
+<script>
+{
+const NS='http://www.w3.org/2000/svg';
+const calm=matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+/* 1. factoring demo */
+const tryTxt=document.getElementById('tryTxt'),steps=document.getElementById('steps');
+const N=3233;let d=2,cells=[];
+const resetF=()=>{steps.innerHTML='';cells=[];d=2};
+const tickF=()=>{
+ if(d>53){setTimeout(()=>{resetF();tickF()},3500);return}
+ const i=document.createElement('i');steps.appendChild(i);cells.push(i);
+ if(N%d===0){i.className='hit';tryTxt.innerHTML='3,233 = <span class="ok">53 × 61</span> after '+(d-1)+' tries';d=99;setTimeout(tickF,0);return}
+ i.className='on';tryTxt.textContent='3,233 ÷ '+d+' … no';d++;setTimeout(tickF,110)};
+if(calm){tryTxt.innerHTML='3,233 = <span class="ok">53 × 61</span> after 52 tries'}else tickF();
+
+/* 2. elliptic curve hops */
+const ecc=document.getElementById('ecc'),hopsEl=document.getElementById('hops');
+const xs=[-1.6,2.4,0.3,-1.2,1.5,2.9,-0.4,0.9,-1.85,2.1,0.0,1.2];
+let k=0,sgn=[1,-1,1,-1,-1,1,-1,1,1,-1,1,-1];
+const drawE=()=>{
+ const W=ecc.clientWidth,H=ecc.clientHeight;if(!W)return;
+ const x0=-2.3,x1=3.3,y0=-6.8,y1=6.8,px=x=>(x-x0)/(x1-x0)*W,py=y=>H-(y-y0)/(y1-y0)*H;
+ let up='',dn='';const xmin=-Math.cbrt(7);
+ for(let i=0;i<=160;i++){const x=xmin+(x1-xmin)*(i/160)**1.6,y=Math.sqrt(Math.max(0,x**3+7));up+=(i?'L':'M')+px(x).toFixed(1)+' '+py(y).toFixed(1);dn+=(i?'L':'M')+px(x).toFixed(1)+' '+py(-y).toFixed(1)}
+ ecc.innerHTML=`<line x1="0" y1="${py(0)}" x2="${W}" y2="${py(0)}" stroke="#3d2b47"/><line x1="${px(0)}" y1="0" x2="${px(0)}" y2="${H}" stroke="#3d2b47"/>
+ <path d="${up}" fill="none" stroke="#8f7aa8" stroke-width="2.5"/><path d="${dn}" fill="none" stroke="#8f7aa8" stroke-width="2.5"/>
+ <line id="hl" stroke="#ff8fa3" stroke-width="1.5" stroke-dasharray="4 4" opacity=".7"/>
+ <circle id="g" r="6" fill="#fff"/><circle id="pt" r="9" fill="#ff8fa3" style="transition:transform .7s ease-in-out"/>
+ <text x="12" y="24">y² = x³ + 7</text><text id="gl">start</text>`;
+ ecc._m={px,py};place(false)};
+const pos=j=>{const x=xs[j%xs.length],y=sgn[j%xs.length]*Math.sqrt(x**3+7);return[ecc._m.px(x),ecc._m.py(y)]};
+const place=line=>{
+ const pt=ecc.querySelector('#pt');if(!pt)return;
+ const [gx,gy]=pos(0),g=ecc.querySelector('#g'),gl=ecc.querySelector('#gl');
+ g.setAttribute('cx',gx);g.setAttribute('cy',gy);gl.setAttribute('x',gx+12);gl.setAttribute('y',gy-10);
+ const [a,b]=pos(Math.max(0,k-1)),[c,e]=pos(k),hl=ecc.querySelector('#hl');
+ pt.style.transform=`translate(${c}px,${e}px)`;
+ if(line&&k>0){hl.setAttribute('x1',a);hl.setAttribute('y1',b);hl.setAttribute('x2',c);hl.setAttribute('y2',e)}};
+const roE=new ResizeObserver(drawE);roE.observe(ecc);
+if(!calm)setInterval(()=>{k=(k+1)%xs.length;hopsEl.textContent=k+1;place(true)},1400);
+
+/* 3. Shor period */
+const vals=[...Array(12)].map((_,i)=>{let v=1;for(let j=0;j<i;j++)v=v*7%15;return v});
+const bars=document.getElementById('bars'),axis=document.getElementById('axis'),res=document.getElementById('res');
+bars.innerHTML=vals.map(v=>`<div style="height:${v/15*100}%"><span>${v}</span></div>`).join('');
+axis.innerHTML=vals.map((_,i)=>`<span>7<sup>${i}</sup></span>`).join('');
+const bs=[...bars.children];let s=0;
+const tickS=()=>{
+ if(s<bs.length){bs[s].classList.add('on');s++;setTimeout(tickS,350);return}
+ bs.forEach((b,i)=>{if(i%4===0)b.classList.add('p')});
+ res.innerHTML='Pattern repeats every <b class="rose">4</b> steps. Then 7² = 49, and 49 − 1 = 48 and 49 + 1 = 50 share factors <b class="rose">3</b> and <b class="rose">5</b> with 15.';
+ setTimeout(()=>{bs.forEach(b=>b.className='');s=0;res.textContent='Toy example: to factor 15, look at 7, 7², 7³… each wrapped around a 15-hour clock.';tickS()},5000)};
+if(calm){bs.forEach((b,i)=>b.className=i%4===0?'p':'on')}else tickS();
+
+/* 4. lattice */
+const lat=document.getElementById('lat');let t=0,pts=[],tg=[0,0];
+const drawL=()=>{
+ const W=lat.clientWidth,H=lat.clientHeight;if(!W)return;
+ const u=Math.max(34,Math.min(W,H)/7),b1=[u,u*.28],b2=[u*.42,u*1.02];pts=[];
+ let dots='';
+ for(let i=-14;i<=14;i++)for(let j=-10;j<=10;j++){const x=W/2+i*b1[0]+j*b2[0],y=H/2+i*b1[1]+j*b2[1];if(x>-10&&x<W+10&&y>-10&&y<H+10){pts.push([x,y]);dots+=`<circle cx="${x.toFixed(1)}" cy="${y.toFixed(1)}" r="3.5" fill="#8f7aa8"/>`}}
+ lat.innerHTML=dots+`<line id="ln" stroke="#fff" stroke-width="2"/><circle id="near" r="9" fill="none" stroke="#fff" stroke-width="2"/><circle id="tp" r="7" fill="#ff8fa3"/>`;
+ lat._wh=[W,H];moveL()};
+const moveL=()=>{
+ if(!lat._wh)return;const [W,H]=lat._wh;
+ const x=W/2+Math.cos(t*.7)*W*.32+Math.sin(t*1.9)*18,y=H/2+Math.sin(t*.9)*H*.3+Math.cos(t*2.3)*14;
+ let best=pts[0],bd=1e9;for(const p of pts){const dd=(p[0]-x)**2+(p[1]-y)**2;if(dd<bd){bd=dd;best=p}}
+ const tp=lat.querySelector('#tp'),nr=lat.querySelector('#near'),ln=lat.querySelector('#ln');if(!tp||!best)return;
+ tp.setAttribute('cx',x);tp.setAttribute('cy',y);nr.setAttribute('cx',best[0]);nr.setAttribute('cy',best[1]);
+ ln.setAttribute('x1',x);ln.setAttribute('y1',y);ln.setAttribute('x2',best[0]);ln.setAttribute('y2',best[1])};
+const roL=new ResizeObserver(drawL);roL.observe(lat);
+if(!calm){const loop=()=>{t+=.012;moveL();requestAnimationFrame(loop)};requestAnimationFrame(loop)}
+
+/* 5. coin migration */
+const vault=document.getElementById('vault');
+const lostIdx=[2,7,10],home=[],dest=[];
+for(let i=0;i<12;i++){home.push([8+(i%4)*10,42+Math.floor(i/4)*24]);dest.push([60+(i%4)*10,42+Math.floor(i/4)*24])}
+const coins=home.map((h,i)=>{const c=document.createElement('span');c.className='coin'+(lostIdx.includes(i)?' lost':'');vault.appendChild(c);return c});
+const homeAll=()=>coins.forEach((c,i)=>{c.classList.remove('frozen');c.style.left=home[i][0]+'%';c.style.top=home[i][1]+'%'});
+const movers=coins.map((_,i)=>i).filter(i=>!lostIdx.includes(i));
+let mi=0;
+const tickC=()=>{
+ if(mi<movers.length){const i=movers[mi],c=coins[i];c.style.left=dest[mi][0]+'%';c.style.top=dest[mi][1]+'%';mi++;setTimeout(tickC,650);return}
+ lostIdx.forEach(i=>coins[i].classList.add('frozen'));
+ setTimeout(()=>{homeAll();mi=0;setTimeout(tickC,1400)},3500)};
+homeAll();
+if(calm){movers.forEach((i,k)=>{coins[i].style.left=dest[k][0]+'%';coins[i].style.top=dest[k][1]+'%'});lostIdx.forEach(i=>coins[i].classList.add('frozen'))}else setTimeout(tickC,1200);
+
+/* 6. price chart */
+const pc=document.getElementById('pc');
+const pd=[['30 Nov',59536],['1 Dec',59622],['2 Dec',58868],['3 Dec',52761],['4 Dec',45358],['5 Dec',43018]];
+const low=40864,hi=47247;
+const drawP=()=>{
+ const W=pc.clientWidth,H=pc.clientHeight;if(!W)return;
+ const L=52,R=24,T=28,B=34,n=7,x=i=>L+i*(W-L-R)/(n-1),y=v=>T+(62000-v)/(62000-38000)*(H-T-B);
+ const fmt=v=>'$'+(v/1000).toFixed(1)+'k',narrow=W<520;
+ let g='';
+ [40000,50000,60000].forEach(v=>{g+=`<line x1="${L}" x2="${W-R}" y1="${y(v)}" y2="${y(v)}" stroke="#3d2b47"/><text x="${L-8}" y="${y(v)+5}" text-anchor="end">$${v/1000}k</text>`});
+ pd.concat([['6 Dec',0]]).forEach((p,i)=>{if(!narrow||i%2===0||i===6)g+=`<text x="${x(i)}" y="${H-10}" text-anchor="middle">${p[0]}</text>`});
+ const d=pd.map((p,i)=>(i?'L':'M')+x(i).toFixed(1)+' '+y(p[1]).toFixed(1)).join('');
+ g+=`<path class="ln" pathLength="1" d="${d}"/>`;
+ g+=`<line x1="${x(5)}" y1="${y(43018)}" x2="${x(6)}" y2="${y(hi)}" stroke="#ff8fa3" stroke-width="2.5" stroke-dasharray="5 5"/>`;
+ g+=`<circle cx="${x(0)}" cy="${y(59536)}" r="5" fill="#ff8fa3"/><text x="${x(0)}" y="${y(59536)-12}">${fmt(59536)}</text>`;
+ g+=`<circle cx="${x(5)}" cy="${y(43018)}" r="5" fill="#ff8fa3"/><text x="${x(5)-10}" y="${y(43018)-12}" text-anchor="end">${fmt(43018)}</text>`;
+ g+=`<circle cx="${x(5)}" cy="${y(low)}" r="5" fill="none" stroke="#fff" stroke-width="2"/><text x="${x(5)-10}" y="${y(low)+18}" text-anchor="end">low ≈ ${fmt(low)}</text>`;
+ g+=`<circle cx="${x(6)}" cy="${y(hi)}" r="6" fill="#fff"/><text x="${x(6)}" y="${y(hi)-14}" text-anchor="end">bounce ≈ ${fmt(hi)}</text>`;
+ pc.innerHTML=g};
+const roP=new ResizeObserver(drawP);roP.observe(pc);
+
+/* 7. maze shortcut */
+const msv=document.getElementById('maze'),mzA=document.getElementById('mzA'),mzB=document.getElementById('mzB');
+let M=null,mt=0;
+const drawMz=()=>{
+ const W=msv.clientWidth,H=msv.clientHeight;if(!W)return;
+ const rows=W<600?7:5,x0=36,x1=W-36,y0=56,y1=H-56,gap=(y1-y0)/(rows-1),cw=Math.min(52,gap*.62);
+ let d=`M${x0} ${y0}`;for(let r=0;r<rows;r++){const y=y0+r*gap;d+=` L${r%2?x0:x1} ${y}`;if(r<rows-1)d+=` L${r%2?x0:x1} ${y+gap}`}
+ const end=(rows-1)%2?x0:x1,ey=y1;
+ let walls='';for(let r=0;r<rows-1;r++){const y=y0+(r+.5)*gap,a=r%2?x0+cw:x0-cw,b=r%2?x1+cw:x1-cw;walls+=`<line x1="${Math.max(8,a)}" x2="${Math.min(W-8,b)}" y1="${y}" y2="${y}" stroke="#5a4366" stroke-width="5" stroke-linecap="round"/>`}
+ msv.innerHTML=`<path d="${d}" fill="none" stroke="#2a1a31" stroke-width="${cw}" stroke-linejoin="round" stroke-linecap="round"/>${walls}
+ <path id="mzl" d="${d}" fill="none" stroke="#8f7aa8" stroke-width="2.5" stroke-dasharray="3 7"/>
+ <path id="sc" d="M${x0} ${y0} L${end} ${ey}" fill="none" stroke="#ff8fa3" stroke-width="4" stroke-dasharray="8 8"/>
+ <circle cx="${x0}" cy="${y0}" r="16" fill="none" stroke="#fff" stroke-width="2"/><circle cx="${end}" cy="${ey}" r="16" fill="none" stroke="#ff8fa3" stroke-width="2"/>
+ <circle id="dl" r="12" fill="#8f7aa8"/><circle id="ds" r="12" fill="#ff8fa3"/>
+ <text x="${x0+26}" y="${y0-24}">Start: public key</text><text x="${end===x0?x0+26:end-26}" y="${ey+38}" text-anchor="${end===x0?'start':'end'}">Goal: private key</text>`;
+ const p1=msv.querySelector('#mzl'),p2=msv.querySelector('#sc');
+ M={p1,p2,L1:p1.getTotalLength(),L2:p2.getTotalLength(),dl:msv.querySelector('#dl'),ds:msv.querySelector('#ds')};placeM()};
+const putM=(el,path,len,f)=>{const p=path.getPointAtLength(len*Math.min(1,Math.max(0,f)));el.setAttribute('cx',p.x);el.setAttribute('cy',p.y)};
+const placeM=()=>{
+ if(!M)return;const cyc=calm?14:mt%14,fa=Math.min(1,cyc/12),fb=Math.min(1,Math.max(0,cyc-.6)/1.8);
+ putM(M.dl,M.p1,M.L1,fa);putM(M.ds,M.p2,M.L2,fb);mzA.textContent=Math.round(fa*100);mzB.textContent=Math.round(fb*100)};
+const roM=new ResizeObserver(drawMz);roM.observe(msv);
+if(!calm){const loopM=()=>{mt+=1/60;placeM();requestAnimationFrame(loopM)};requestAnimationFrame(loopM)}
+
+/* 9. shortcut-size meter */
+const lad=[...document.querySelectorAll('#ladder>div')],needle=document.getElementById('needle'),pos3=[16,50,84];let li=0;
+const setL=i=>{lad.forEach((d,k)=>d.classList.toggle('on',k===i));needle.style.left=pos3[i]+'%'};
+setL(0);if(!calm)setInterval(()=>{li=(li+1)%3;setL(li)},2600);
+
+/* 8. chain reaction */
+const ch=[...document.querySelectorAll('#chain li')];let ci=0;
+if(calm)ch.forEach(l=>l.classList.add('on'));
+else setInterval(()=>{if(ci===ch.length){ch.forEach(l=>l.classList.remove('on'));ci=0;return}ch[ci].classList.add('on');ci++},1500);
+}
+</script>
+</body>
+</html>
